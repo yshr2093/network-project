@@ -36,7 +36,7 @@ for _s in (sys.stdout, sys.stderr):
     if hasattr(_s, "reconfigure"):
         _s.reconfigure(errors="replace")
 
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 SETTLE_S = 15.0        # 마지막 N초에 받은 메시지는 저장 반영 시간을 주고 채점하지 않는다
 FAULT_GRACE_S = 20.0   # 고장이 끝난 뒤 이 시간 동안은 상태 오표시를 세지 않는다
 CAPTURE_SLACK_S = 2.0  # 파이프 버퍼링을 감안한 원본 수신 시각 여유
@@ -683,11 +683,22 @@ class Grader:
         else:
             pts, note = 1, "익명 수신은 없지만 거부 근거를 확인하지 못함 (ACL 로만 막힌 것으로 보임)"
         self.mark(A, "익명 MQTT 거부", pts, 2, note)
-        g = subprocess.run(["git", "-C", str(self.repo), "ls-files"], capture_output=True, text=True)
-        tracked = [f for f in g.stdout.splitlines() if f == ".env" or f.endswith("/.env")]
-        okgit = g.returncode == 0 and not tracked
-        self.mark(A, ".env 미포함", 1 if okgit else 0, 1,
-                  "git 저장소 아님" if g.returncode else (f"추적 중: {tracked}" if tracked else ""))
+        try:
+            g = subprocess.run(["git", "-C", str(self.repo), "ls-files"], capture_output=True, text=True)
+            rc, out, err = g.returncode, g.stdout, g.stderr
+        except OSError as e:
+            rc, out, err = 127, "", str(e)
+        tracked = [f for f in out.splitlines() if f == ".env" or f.endswith("/.env")]
+        if rc != 0 and (self.repo / ".git").exists():
+            # 저장소는 맞는데 git 실행이 실패했다 → 채점 환경 문제다. 학생에게 감점하지 않는다.
+            self.mark(A, ".env 미포함", 1, 1, "git 실행 실패 — 확인하지 못함")
+            self.notes.append("git 명령을 실행하지 못해 .env 추적 여부를 확인하지 못했다 (감점하지 않음). "
+                              "채점 환경의 git 을 확인할 것 — 예: Apple Silicon 에서 x86_64 파이썬으로 "
+                              "채점기를 돌리면 자식 프로세스 git 이 실패한다. 오류: " + err.strip()[:200])
+        else:
+            okgit = rc == 0 and not tracked
+            self.mark(A, ".env 미포함", 1 if okgit else 0, 1,
+                      "git 저장소 아님" if rc else (f"추적 중: {tracked}" if tracked else ""))
 
     # ---- 데이터 품질 점수 (15) ----
     def score_data(self):
@@ -697,22 +708,31 @@ class Grader:
         cap_valid, cap_invalid, self.events = {}, {}, []
         cutoff = self.t_end - SETTLE_S
         sent_after = set()
+        seen_ev = {}                                      # 정답 구간용 중복 제거 (전 구간)
         for t, topic, p in snap:
             parts = topic.split("/")                    # <prefix>/<room>/<type>/<device>
-            if len(parts) != self.pfx_depth + 3 or t > cutoff:
+            if len(parts) != self.pfx_depth + 3:
                 continue
             kind, did = parts[-2], parts[-1]
             m = rules.parse_message(p)
             if m is None or not rules.valid_data(kind, m["data"]):
-                if m is not None:
+                if m is not None and t <= cutoff:
                     cap_invalid.setdefault(did, set()).add(m["seq"])
                 continue
             te = self.cap.event_time(t, m)
+            # 정답 구간은 캡처 전체로 만든다. 마지막 15초를 빼는 것은 "저장 반영 시간" 때문이고
+            # (CONTRACT 2절), 이상치가 실제로 있었는지와는 무관하다. 여기서 자르면 종료 직전에
+            # 시작된 이상치의 정답이 사라져, 그것을 제대로 잡은 경보가 오경보로 집계된다.
+            sv = seen_ev.setdefault(did, set())
+            if m["seq"] not in sv:
+                sv.add(m["seq"])                          # dup 고장 — 정답 계산에는 한 번만 쓴다
+                self.events.append((te, did, kind, m["data"]))
+            if t > cutoff:
+                continue                                  # 저장률·값 대조에는 쓰지 않는다
             seen = cap_valid.setdefault(did, {})
             if m["seq"] in seen:
-                continue                                  # dup 고장 — 정답 계산에는 한 번만 쓴다
+                continue
             seen[m["seq"]] = m["data"]
-            self.events.append((te, did, kind, m["data"]))
             if te > getattr(self, "t_malformed_end", 1e18) + 2:
                 sent_after.add(did)
         self.events.sort(key=lambda e: e[0])
@@ -774,7 +794,7 @@ class Grader:
     def score_alerts(self):
         log("▶ 경보 점수 계산")
         A = "경보"
-        eps = rules.episodes(self.events, self.t_end - SETTLE_S)
+        eps = rules.episodes(self.events, self.t_end)
         alerts = sorted(self.alerts.seen.values(), key=lambda x: x[0])
         alerts = [(t, a) for t, a in alerts if t <= self.t_end]
         m = rules.match_alerts(eps, alerts, horizon=self.t_end - 35, ignore_before=self.t_start + 10)
