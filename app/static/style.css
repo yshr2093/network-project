@@ -3,6 +3,8 @@
   --ok: #1f9d55; --stale: #d69e2e; --off: #c53030; --accent: #2b6cb0; --alert: #c53030;
 }
 * { box-sizing: border-box; }
+/* hidden 속성이 .login{display:grid} 같은 규칙에 덮이지 않게 — 로그인 화면 / 대시보드 중 하나만 보인다 */
+[hidden] { display: none !important; }
 body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
        background: var(--bg); color: var(--ink); }
 h1 { margin: 0 0 4px; font-size: 22px; }
