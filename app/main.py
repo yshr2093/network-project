@@ -168,5 +168,14 @@ async def command(device_id: str, request: Request, u=Depends(auth.manager),
     return resp
 
 
+class NoCacheStatic(StaticFiles):
+    """대시보드 파일을 고친 뒤 브라우저가 예전 CSS/JS 를 계속 쓰지 않도록 매번 다시 확인하게 한다(ETag 로 304)."""
+
+    async def get_response(self, path, scope):
+        resp = await super().get_response(path, scope)
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+
 # 정적 파일(대시보드)은 API 를 모두 등록한 뒤 마지막에 붙인다
-app.mount("/", StaticFiles(directory="static", html=True), name="static")
+app.mount("/", NoCacheStatic(directory="static", html=True), name="static")
