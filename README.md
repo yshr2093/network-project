@@ -46,11 +46,8 @@ ACL 과 앱은 prefix 둘째 칸을 `+` 로 받으므로 고칠 필요가 없다
 | `mosquitto/` | `mosquitto.conf`(익명 금지) · `acl`(계정별 권한) · `entrypoint.sh`(시작할 때 passwd 생성) |
 | `sensor-sim/` | 키트의 시뮬레이터 그대로 (수정 금지) |
 | `app/` | FastAPI 앱 |
-| `docs/설계문서.md` | 설계 문서 원고 (내용은 여기서 고친다) |
-| `docs/build_docs.py` | md → 제출용 PDF · 편집용 PPTX 변환 (`pip install python-pptx`, Chrome 필요). 결과는 저장소 밖 `../제출물/` 에 만든다 (LMS 로 따로 제출) |
 | `AI_LOG.md` | AI Coding Log |
 | `grade-report/report.md` | 제출 직전에 돌린 공개 채점 리포트 |
-| `README.kit.md` · `CONTRACT.md` · `CHANGELOG.md` · `grader/` · `*.example` · `compose.template.yaml` | 키트 원본 (v1.3.1). `README.kit.md` 는 키트의 README 를 이름만 바꾼 것 |
 
 ### app/ 구조
 
@@ -66,7 +63,7 @@ ACL 과 앱은 prefix 둘째 칸을 `+` 로 받으므로 고칠 필요가 없다
 | `auth.py` | 로그인 · JWT(HS256, 1시간) · 역할 검사 |
 | `static/` | 대시보드 (HTML · JS · CSS) |
 
-## API (CONTRACT.md v1.3)
+## API (키트 CONTRACT.md v1.3)
 
 | 메서드 · 경로 | 권한 |
 |---|---|
@@ -103,16 +100,20 @@ docker compose exec sim simctl clear
 
 # 브로커 보안 확인 (설계 문서 캡처 7)
 docker compose exec mosquitto mosquitto_sub -t '#' -v                                      # 거부 (익명 금지)
-docker compose exec mosquitto mosquitto_sub -u bridge -P bridge-dev-pass -t 'inu/#' -v -C 3
-docker compose exec mosquitto mosquitto_pub -u bridge -P bridge-dev-pass -t 'inu/s9a44/<방>/co2/co2-01' -m x   # 데이터 위조 발행 → ACL 거부 (<방>은 simctl list 로 확인)
-docker compose logs mosquitto | grep -i denied                                              # Denied PUBLISH
+docker compose exec mosquitto mosquitto_sub -u grader -P grader-pass -t 'inu/#' -v -C 3   # 채점용 계정 → 3건 수신
+# bridge 가 센서 데이터를 위조 발행 → "Publish 1 failed: Not authorized." (MQTT v5 + QoS 1 이라 거부 사유가 돌아온다)
+docker compose exec mosquitto mosquitto_pub -V mqttv5 -q 1 -u bridge -P bridge-dev-pass -t 'inu/s9a44/x/co2/co2-01' -m x
+# 같은 계정으로 허용된 명령 토픽은 통과 (출력 없음)
+docker compose exec mosquitto mosquitto_pub -V mqttv5 -q 1 -u bridge -P bridge-dev-pass -t 'inu/s9a44/x/vent/vent-01/cmd' -m '{}'
 ```
+
+mosquitto 2 는 `Denied PUBLISH` 를 debug 수준에서만 로그에 남기므로(이 설정은 notice 까지), 거부는 위처럼 클라이언트 쪽 응답으로 확인한다.
 
 ## 자가 채점
 
 ```bash
-python3 grader/grade.py . --sim-dir sensor-sim      # 약 12분, 결과: grade-report/report.md
+python3 <키트>/grader/grade.py . --sim-dir sensor-sim      # 약 12분, 결과: grade-report/report.md
 ```
 
-이 저장소는 키트(v1.3.1) 위에 만들었으므로 채점기 `grader/` 도 함께 들어 있다.
-제출 전에는 clone 한 사본으로 한 번 돌린다: `git clone <저장소> /tmp/check && python3 grader/grade.py /tmp/check --sim-dir sensor-sim`
+채점기는 키트(https://github.com/brightdaian/network-final-kit, v1.3.1)의 것을 쓴다. 저장소에는 넣지 않았다.
+제출 전에는 clone 한 사본으로 한 번 돌린다: `git clone <저장소> /tmp/check && python3 <키트>/grader/grade.py /tmp/check --sim-dir /tmp/check/sensor-sim`

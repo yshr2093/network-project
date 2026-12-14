@@ -2,3 +2,14 @@ fastapi==0.115.12
 uvicorn==0.34.2
 paho-mqtt==2.1.0
 PyJWT==2.10.1
+# 아래는 위 패키지가 끌어오는 것 — 시험한 버전으로 고정 (나중에 빌드해도 같은 조합이 되도록)
+pydantic==2.14.4
+pydantic_core==2.50.5
+starlette==0.46.2
+anyio==4.16.0
+annotated-types==0.8.0
+click==8.5.1
+h11==0.16.0
+idna==3.22
+typing_extensions==4.16.0
+typing-inspection==0.4.5

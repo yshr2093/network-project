@@ -28,7 +28,8 @@ def now_ms() -> int:
 
 class Device:
     __slots__ = ("device_id", "type", "room", "prefix", "link", "link_at", "last_msg", "last_seen",
-                 "latest", "latest_seq", "latest_ts", "seen", "seen_order", "received", "stored_valid")
+                 "latest", "latest_seq", "latest_ts", "seen", "seen_order", "received", "stored_valid",
+                 "restored")
 
     def __init__(self, device_id, kind, room, prefix):
         self.device_id, self.type, self.room, self.prefix = device_id, kind, room, prefix
@@ -43,6 +44,7 @@ class Device:
         self.seen_order = collections.deque()
         self.received = 0
         self.stored_valid = 0
+        self.restored = False     # DB 에서 이전 상태를 되살렸나 (앱 재시작 대비, 기기마다 한 번)
 
     def status(self, now: float) -> str:
         """계약 3절."""
@@ -139,6 +141,8 @@ class Hub:
         recv = int(t * 1000)
         with self.lock:
             d = self._device(parts)
+            if not d.restored:
+                self._restore(d, t)
             d.received += 1
             d.last_msg = t               # 깨진 메시지라도 "기기가 말을 하고 있다" 는 증거
             self.stats["received"] += 1
@@ -179,8 +183,31 @@ class Hub:
                                      "seq": seq, "ts": ts, "received_at": recv, "data": data})
 
     # ───────────────────────── 경보 ─────────────────────────
-    def _alert_step(self, d: Device, data: dict, t: float):
-        """검증을 통과한 메시지 하나로 구간을 갱신한다 (self.lock 안에서 호출)."""
+    def _restore(self, d: Device, now: float):
+        """앱이 다시 시작된 뒤 이 기기의 첫 메시지에서 한 번: 저장된 최근 데이터를 다시 훑어
+        진행 중인 경보 구간 · 문 열림 시각 · 중복 제거용 seq 기억을 되살린다 (경보는 새로 내지 않는다).
+        DB 가 비어 있으면(처음 기동) 아무 일도 없다."""
+        d.restored = True
+        try:
+            rows = self.store.rows_for_restore(d.device_id, int((now - config.RESTORE_WINDOW_S) * 1000),
+                                               door=(d.type == "door"))
+        except Exception:  # noqa: BLE001 — 복원 실패는 서비스를 막지 않는다
+            log.exception("상태 복원 실패: %s", d.device_id)
+            return
+        if not rows:
+            return
+        for seq, recv_ms, data in rows:
+            d.remember(seq)
+            self._alert_step(d, data, recv_ms / 1000, replay=True)
+        t0 = self.door_open.get(d.device_id)
+        if t0 is not None and any(a["device_id"] == d.device_id and a["type"] == "door_open_long"
+                                  and a["started_at"] >= int(t0 * 1000) for a in self.alerts):
+            self.door_alerted.add(d.device_id)          # 이 열림에 대한 경보는 이미 냈다
+        log.info("상태 복원 %s: 저장분 %d건", d.device_id, len(rows))
+
+    def _alert_step(self, d: Device, data: dict, t: float, replay: bool = False):
+        """검증을 통과한 메시지 하나로 구간을 갱신한다 (self.lock 안에서 호출).
+        replay=True 는 복원용: 구간 상태만 바꾸고 경보는 내지 않는다."""
         if d.type == "door":
             if data["state"] == "open":
                 self.door_open.setdefault(d.device_id, t)
@@ -196,6 +223,9 @@ class Hub:
         if hit:
             if ep is not None and (ep.end is None or t - ep.end <= config.EPISODE_MERGE_S):
                 ep.end = None            # 같은 구간이 이어진다 (또는 60초 안에 재발 → 합침) — 경보 없음
+                return
+            if replay:
+                self.episodes[d.device_id] = Episode(t, None)
                 return
             a = self._new_alert(kind, d, t, rules.alert_message(d.type, data))
             self.episodes[d.device_id] = Episode(t, a["alert_id"])

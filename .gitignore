@@ -1,4 +1,4 @@
-# 저장소 루트에 .gitignore 로 복사
+# 비밀값 — 커밋하면 보안 영역 0점
 .env
 # 채점 리포트: 제출물인 report.md 만 올린다
 grade-report/*
@@ -11,10 +11,9 @@ mosquitto/passwd
 mosquitto/secure/passwd
 .DS_Store
 .venv/
-# 설계 문서 PDF · PPTX · 캡처는 LMS 로 따로 낸다 (저장소 밖 '제출물' 폴더에 만든다)
-docs/*.pdf
-docs/*.pptx
-docs/captures/
+# 설계 문서(PDF)는 LMS 로 따로 낸다 — 혹시 저장소 안에 만들어도 올라가지 않게
+*.pdf
+*.pptx
 *.db
 *.db-wal
 *.db-shm

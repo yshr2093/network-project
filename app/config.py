@@ -42,6 +42,7 @@ STALE_DEFAULT_S = 30.0
 # ── 계약 5절: 경보 ──
 EPISODE_MERGE_S = 60.0      # 구간이 끝나고 60초 안에 다시 조건을 만족하면 같은 구간
 DOOR_OPEN_LONG_S = 120.0
+RESTORE_WINDOW_S = 900.0     # 앱이 다시 시작되면 기기마다 최근 15분 저장분으로 경보 구간 · 중복 기억을 되살린다
 
 # ── 계약 2절: 명령 ──
 ACK_WAIT_S = 5.0            # ack 를 먼저 기다리는 시간

@@ -170,6 +170,26 @@ class Store:
                  for s, ts, ra, d in rows]
         return items, (str(rows[-1][0]) if more and rows else None)
 
+    def rows_for_restore(self, device_id: str, since_ms: int, door: bool = False):
+        """앱 재시작 뒤 상태 복원용 [(seq, received_at, data)] — 받은 순서대로.
+        문은 열린 시간이 길 수 있으므로 마지막 'closed' 이후 전부 (또는 since_ms 이후 중 이른 쪽)."""
+        with self._conn() as c:
+            if door:
+                r = c.execute("SELECT MAX(received_at) FROM readings WHERE device_id = ?"
+                              " AND json_extract(data, '$.state') = 'closed'", (device_id,)).fetchone()
+                since_ms = min(since_ms, r[0]) if r and r[0] is not None else 0
+            rows = c.execute("SELECT seq, received_at, data FROM readings WHERE device_id = ? AND received_at >= ?"
+                             " ORDER BY received_at, seq", (device_id, since_ms)).fetchall()
+        return [(s, ra, json.loads(d)) for s, ra, d in rows]
+
+    def find_by_idem_key(self, key: str, since_ms: int):
+        """앱이 다시 시작된 뒤에도 Idempotency-Key 를 지키기 위해: since_ms 이후에 이 키로 끝난 명령."""
+        with self._conn() as c:
+            r = c.execute("SELECT cmd_id, device_id, action, result, state, created_at FROM commands"
+                          " WHERE idem_key = ? AND created_at >= ? AND result IS NOT NULL"
+                          " ORDER BY created_at DESC LIMIT 1", (key, since_ms)).fetchone()
+        return None if r is None else dict(zip(("cmd_id", "device_id", "action", "result", "state", "created_at"), r))
+
     def has_device(self, device_id: str) -> bool:
         with self._conn() as c:
             return c.execute("SELECT 1 FROM readings WHERE device_id = ? LIMIT 1", (device_id,)).fetchone() is not None

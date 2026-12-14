@@ -70,6 +70,18 @@ class CommandManager:
         for k in [k for k, v in self.idem.items() if v["expires"] < now]:
             self.idem.pop(k, None)
         rec = self.idem.get(idem_key)
+        if rec is None:
+            # 메모리에 없으면 DB 에서 찾는다 (앱 재시작 뒤 같은 키 → 같은 응답, MQTT 재발행 없음)
+            row = await asyncio.to_thread(self.store.find_by_idem_key, idem_key,
+                                          int((now - config.IDEMPOTENCY_TTL_S) * 1000))
+            # DB 를 읽는 동안 같은 키의 다른 요청이 먼저 등록했을 수 있다 → 다시 본다 (아래 등록까지 await 없음)
+            rec = self.idem.get(idem_key)
+            if rec is None and row is not None:
+                done = self.loop.create_future()
+                done.set_result({"cmd_id": row["cmd_id"], "result": row["result"], "state": row["state"]})
+                rec = {"expires": row["created_at"] / 1000 + config.IDEMPOTENCY_TTL_S,   # 처음 요청 + 10분
+                       "fp": (row["device_id"], row["action"]), "future": done}
+                self.idem[idem_key] = rec
         if rec is not None:
             if rec["fp"] != fp:
                 return {"_error": (422, "같은 Idempotency-Key 를 다른 기기 · 동작에 쓸 수 없습니다")}
