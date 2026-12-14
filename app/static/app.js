@@ -15,6 +15,7 @@ const S = {
   msgCount: 0,
   dirty: new Set(),
   roomsDirty: true,
+  room: sessionStorage.getItem("room") || "",   // 보고 있는 방 ("" = 전체)
 };
 
 const $ = (id) => document.getElementById(id);
@@ -186,6 +187,7 @@ function renderRooms() {
   for (const room of [...byRoom.keys()].sort()) {
     const sec = document.createElement("div");
     sec.className = "card room";
+    sec.dataset.room = room;
     sec.innerHTML = `<h3><span>방 ${esc(room)}</span><span class="muted">${byRoom.get(room).length}대</span></h3><div class="devices"></div>`;
     const grid = sec.querySelector(".devices");
     for (const d of byRoom.get(room).sort((a, b) => a.info.device_id.localeCompare(b.info.device_id))) {
@@ -197,6 +199,44 @@ function renderRooms() {
       grid.appendChild(el);
     }
     root.appendChild(sec);
+  }
+  showRoom(S.room);
+}
+
+// ───────────── 방 탭: 전체 / 방 하나만 보기. 탭마다 방의 기기 상태를 같이 보여 준다 ─────────────
+function rooms() {
+  return [...new Set([...S.devices.values()].map((d) => d.info.room))].sort();
+}
+function showRoom(room) {
+  if (room && S.devices.size && !rooms().includes(room)) room = "";   // 방 이름은 실행마다 바뀔 수 있다
+  S.room = room; sessionStorage.setItem("room", room);
+  for (const sec of $("rooms").children) sec.hidden = !!room && sec.dataset.room !== room;
+  renderTabs();
+}
+function renderTabs() {
+  const tabs = $("room-tabs");
+  const count = (room) => {
+    const c = { n: 0, bad: 0 };
+    for (const d of S.devices.values()) {
+      if (room && d.info.room !== room) continue;
+      c.n++; if ((d.info.status || "online") !== "online") c.bad++;
+    }
+    return c;
+  };
+  const list = ["", ...rooms()].map((room) => [room, count(room)]);
+  // 숫자가 바뀔 때만 다시 그린다 (매 프레임 버튼을 갈아 끼우면 누르는 도중 클릭이 사라진다)
+  const sig = S.room + "|" + list.map(([r, c]) => `${r}:${c.n}:${c.bad}`).join(",");
+  if (tabs.dataset.sig === sig) return;
+  tabs.dataset.sig = sig;
+  tabs.innerHTML = "";
+  for (const [room, c] of list) {
+    const b = document.createElement("button");
+    b.className = "tab" + (room === S.room ? " active" : "");
+    b.setAttribute("role", "tab"); b.setAttribute("aria-selected", room === S.room);
+    b.innerHTML = `${room ? "방 " + esc(room) : "전체"} <span class="cnt${c.bad ? " bad" : ""}">${c.n - c.bad}/${c.n}</span>`;
+    b.title = c.bad ? `online 아님 ${c.bad}대` : "모두 online";
+    b.addEventListener("click", () => showRoom(room));
+    tabs.appendChild(b);
   }
 }
 
@@ -272,6 +312,7 @@ function renderSummary() {
     `<div class="pill"><b style="color:var(--stale)">${c.stale}</b>stale</div>` +
     `<div class="pill"><b style="color:var(--off)">${c.offline}</b>offline</div>` +
     `<div class="pill"><b style="color:var(--alert)">${S.alerts.length}</b>경보</div>`;
+  renderTabs();
 }
 
 function renderAlerts(newId) {

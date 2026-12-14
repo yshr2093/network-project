@@ -31,6 +31,9 @@ open http://localhost:8000          # 대시보드 (Windows: start http://localh
 비밀번호를 바꾸려면 `cp .env.example .env` 후 값을 고친다 (`.env` 는 Git 에 올리지 않는다).
 바꾸면 `grading.json` 의 계정도 같이 바꾼다. `JWT_SECRET` 을 비워 두면 앱이 시작할 때 무작위 키를 만든다.
 
+시뮬레이터는 실행할 때마다 같은 하루를 처음부터(seq 1 부터) 다시 재생한다. `sim` 만 다시 띄우면 새 메시지의 seq 가 이미 저장된 `(device_id, seq)` 와 겹쳐 계약대로 중복으로 처리되므로(저장 안 됨), 처음부터 다시 보려면 DB 볼륨까지 지우고 띄운다:
+`docker compose down -v && docker compose up -d --build` (채점기도 이렇게 한다).
+
 ### 학번 바꾸기
 
 학번은 세 곳에 적는다: `compose.yaml` 의 `STUDENT_ID` 기본값(두 군데), `sim.yaml` 의 `student_id`, `grading.json` 의 `student_id`.
