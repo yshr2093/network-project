@@ -1,0 +1,44 @@
+# ─────────────────────────────────────────────────────────────
+#  시뮬레이터 설정 (sensor-sim/sim.example.yaml 에서 시작)
+#  바꾼 것: student_id, sensors (기기 구성). 나머지는 기본값.
+#  브로커 계정은 compose.yaml 의 BROKER_USERNAME / BROKER_PASSWORD 가 넣는다.
+# ─────────────────────────────────────────────────────────────
+# ★ 본인 학번 — compose.yaml 의 STUDENT_ID, grading.json 의 student_id 와 같아야 한다
+student_id: "202401666"
+
+broker:
+  host: mosquitto
+  port: 1883
+  username: null
+  password: null
+  tls: false
+  ca_file: null
+  keepalive: 30
+
+# 그대로 둔다 → inu/s<학번해시4자리>
+topic_prefix: auto
+rooms: 3
+time_scale: 30
+sim_start: "09:00"
+
+# 기기 구성: env·co2·vent 각 1대 이상 + 다른 종류 1가지 이상 + 합계 8대 이상 (CONTRACT 0절)
+# 여기서는 7종 전부, 합계 10대. 경보 6종을 모두 시험할 수 있다.
+sensors:
+  env: 2
+  co2: 2
+  occupancy: 1
+  door: 1
+  power: 2
+  imu: 1
+  vent: 1
+
+intervals:
+
+qos:
+
+imu:
+  hz: 50
+  batch: 10
+
+control:
+  port: 9090

@@ -1,0 +1,26 @@
+# ─────────────────────────────────────────────────────────────
+#  계정별 토픽 권한 (최소 권한)
+#
+#  prefix 는 inu/s<학번해시4자리> 두 칸이다. 둘째 칸을 + 로 받아서
+#  학번을 바꿔도 ACL 을 고칠 필요가 없게 했다 (학번은 compose.yaml 한 곳에서 정한다).
+#  칸 수는 고정이므로 + 한 칸 = prefix 의 둘째 칸이다.
+#  이 브로커는 내부 네트워크 전용이고 내 시뮬레이터 하나만 접속하므로 범위가 넓어지지 않는다.
+#
+#  주의: mosquitto 설정은 줄 끝 주석을 지원하지 않는다. 주석은 줄을 따로 쓴다.
+# ─────────────────────────────────────────────────────────────
+
+# 시뮬레이터(기기들): 자기 데이터 · 상태 · ack 발행, 환기장치 명령 수신
+user sim
+topic write     inu/+/+/+/+
+topic write     inu/+/+/+/+/status
+topic write     inu/+/+/vent/+/ack
+topic readwrite inu/+/+/vent/+/cmd
+
+# 백엔드(FastAPI 브리지): 전부 읽기, 환기장치 명령만 쓰기
+user bridge
+topic read  inu/#
+topic write inu/+/+/vent/+/cmd
+
+# 채점용 계정 (grading.json 의 mqtt_grader): 읽기 전용
+user grader
+topic read  inu/#

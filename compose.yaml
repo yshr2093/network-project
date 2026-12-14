@@ -1,0 +1,60 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  스마트 캠퍼스 IoT 서비스 — 제출본 compose (키트 compose.template.yaml 에서 시작)
+#
+#  - 서비스 이름 mosquitto · sim 은 고정
+#  - 호스트에 공개하는 포트는 app 의 8000 하나뿐 (브로커 1883 은 내부 네트워크 전용)
+#  - .env 가 없어도 `docker compose up -d --build` 한 번으로 뜬다 → 비밀값은 ${VAR:-기본값}
+#    (여기 적힌 기본값은 채점용 테스트 계정이다. JWT 서명 키만은 기본값이 없다)
+# ─────────────────────────────────────────────────────────────────────────────
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    # CRLF 로 체크아웃돼도 죽지 않게 \r 을 떼고 실행한다
+    entrypoint: ["sh", "-c", "tr -d '\\r' < /mosquitto/config/entrypoint.sh > /tmp/entry.sh && exec sh /tmp/entry.sh"]
+    environment:
+      SIM_PW:    "${SIM_PW:-sim-dev-pass}"
+      BRIDGE_PW: "${BRIDGE_PW:-bridge-dev-pass}"
+      GRADER_PW: "${GRADER_PW:-grader-pass}"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/acl:/mosquitto/config/acl:ro
+      - ./mosquitto/entrypoint.sh:/mosquitto/config/entrypoint.sh:ro
+    networks: [internal]
+    restart: unless-stopped
+
+  sim:
+    build: ./sensor-sim
+    volumes:
+      - ./sim.yaml:/config/sim.yaml:ro
+    environment:
+      STUDENT_ID: "${STUDENT_ID:-202401666}"
+      BROKER_USERNAME: sim
+      BROKER_PASSWORD: "${SIM_PW:-sim-dev-pass}"
+    depends_on: [mosquitto]
+    networks: [internal]
+    restart: unless-stopped
+
+  app:
+    build: ./app
+    ports: ["8000:8000"]
+    environment:
+      STUDENT_ID: "${STUDENT_ID:-202401666}"
+      MQTT_HOST: mosquitto
+      MQTT_PORT: "1883"
+      MQTT_USER: bridge
+      MQTT_PW:   "${BRIDGE_PW:-bridge-dev-pass}"
+      # 비워 두면 앱이 시작할 때 무작위 키를 만든다 (기본값을 적지 않는다)
+      JWT_SECRET: "${JWT_SECRET:-}"
+      VIEWER_PW:  "${VIEWER_PW:-viewer-pass}"
+      MANAGER_PW: "${MANAGER_PW:-manager-pass}"
+      DB_PATH: /data/app.db
+    volumes:
+      - appdata:/data
+    depends_on: [mosquitto]
+    networks: [internal]
+    restart: unless-stopped
+
+networks:
+  internal: {}
+volumes:
+  appdata: {}

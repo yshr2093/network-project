@@ -1,0 +1,69 @@
+:root {
+  --bg: #f4f6f9; --card: #fff; --ink: #1c2430; --muted: #6b7686; --line: #e2e6ec;
+  --ok: #1f9d55; --stale: #d69e2e; --off: #c53030; --accent: #2b6cb0; --alert: #c53030;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+       background: var(--bg); color: var(--ink); }
+h1 { margin: 0 0 4px; font-size: 22px; }
+h2 { margin: 0 0 10px; font-size: 15px; }
+h3 { margin: 0; font-size: 15px; }
+.muted { color: var(--muted); }
+.mono { font-family: ui-monospace, Menlo, monospace; }
+.error { color: var(--off); }
+button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--accent);
+         background: var(--accent); color: #fff; cursor: pointer; }
+button:disabled { opacity: .5; cursor: progress; }
+button.ghost { background: transparent; color: var(--accent); }
+button.off-btn { background: #4a5568; border-color: #4a5568; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+
+.login { min-height: 100vh; display: grid; place-items: center; }
+.login-card { width: 320px; display: grid; gap: 10px; }
+.login-card label { display: grid; gap: 4px; }
+.login-card input { padding: 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+          padding: 10px 18px; background: #1c2430; color: #fff; position: sticky; top: 0; z-index: 2; }
+.topbar .muted { color: #a9b4c4; }
+.brand, .meta { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.tag { padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.12); font-size: 12px; }
+.tag.role { background: var(--accent); }
+.dot::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px;
+               background: var(--off); vertical-align: middle; }
+.dot.on::before { background: #48bb78; }
+
+.layout { display: grid; grid-template-columns: 1fr 340px; gap: 16px; padding: 16px 18px; }
+@media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
+
+.summary { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.summary .pill { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.summary .pill b { font-size: 18px; margin-right: 4px; }
+
+.rooms { display: grid; gap: 14px; }
+.room h3 { display: flex; justify-content: space-between; margin-bottom: 10px; }
+.devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.dev { border: 1px solid var(--line); border-radius: 8px; padding: 10px; position: relative; }
+.dev.alerting { border-color: var(--alert); box-shadow: 0 0 0 2px rgba(197,48,48,.15); }
+.dev .head { display: flex; justify-content: space-between; align-items: center; }
+.dev .id { font-weight: 600; }
+.dev .kind { color: var(--muted); font-size: 12px; }
+.dev .val { font-size: 20px; font-weight: 600; margin: 6px 0 2px; min-height: 28px; }
+.dev .sub { color: var(--muted); font-size: 12px; }
+.dev canvas { width: 100%; height: 34px; display: block; margin-top: 6px; }
+.badge { font-size: 11px; padding: 1px 8px; border-radius: 999px; color: #fff; text-transform: uppercase; }
+.badge.online { background: var(--ok); }
+.badge.stale { background: var(--stale); }
+.badge.offline { background: var(--off); }
+.dev.stale { background: #fffbeb; }
+.dev.offline { background: #fff5f5; }
+.ctrl { display: flex; gap: 6px; margin-top: 8px; align-items: center; flex-wrap: wrap; }
+
+.alerts, .cmdlog { list-style: none; margin: 0; padding: 0; max-height: 46vh; overflow: auto; }
+.alerts li, .cmdlog li { padding: 7px 0; border-bottom: 1px solid var(--line); }
+.alerts li .t { font-weight: 600; color: var(--alert); }
+.alerts li.new { animation: flash 2s ease-out; }
+@keyframes flash { from { background: #fed7d7; } to { background: transparent; } }
+
+.toast { position: fixed; right: 18px; bottom: 18px; background: #1c2430; color: #fff; padding: 10px 14px;
+         border-radius: 8px; max-width: 380px; }

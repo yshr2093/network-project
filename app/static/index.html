@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스마트 캠퍼스 IoT 대시보드</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<section id="login-view" class="login">
+  <form id="login-form" class="card login-card">
+    <h1>스마트 캠퍼스 IoT</h1>
+    <p class="muted">센서 · 경보 · 환기장치 제어</p>
+    <label>아이디 <input name="username" autocomplete="username" required></label>
+    <label>비밀번호 <input name="password" type="password" autocomplete="current-password" required></label>
+    <button type="submit">로그인</button>
+    <p id="login-error" class="error" hidden></p>
+  </form>
+</section>
+
+<section id="main-view" hidden>
+  <header class="topbar">
+    <div class="brand">
+      <strong>스마트 캠퍼스 IoT</strong>
+      <span class="tag" id="prefix">prefix …</span>
+      <span class="tag" id="student">학번 …</span>
+    </div>
+    <div class="meta">
+      <span id="sse-state" class="dot off" title="실시간 연결">SSE</span>
+      <span id="rate" class="muted">0 msg/s</span>
+      <span id="clock" class="mono"></span>
+      <span class="tag role" id="role">…</span>
+      <button id="logout" class="ghost">로그아웃</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section>
+      <div class="summary" id="summary"></div>
+      <div id="rooms" class="rooms"></div>
+    </section>
+    <aside>
+      <div class="card">
+        <h2>경보 <span class="muted" id="alert-count"></span></h2>
+        <ul id="alerts" class="alerts"></ul>
+      </div>
+      <div class="card">
+        <h2>명령 기록</h2>
+        <ul id="cmd-log" class="cmdlog"><li class="muted">아직 없음</li></ul>
+      </div>
+    </aside>
+  </main>
+</section>
+
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
